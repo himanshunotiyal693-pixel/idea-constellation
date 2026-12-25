@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idea Constellation</title>
+  <style>
+    :root{color-scheme:dark;--ink:#f4f1ff;--muted:#b8b5d0;--line:#3a3a60;--accent:#b8a6ff}
+    body{margin:0;background:radial-gradient(circle at top,#34346c,#090d20 70%);color:#f4f1ff;font:16px/1.5 system-ui} main{max-width:1000px;margin:auto;padding:32px}
+    h1{font-size:clamp(2.4rem,7vw,4.5rem);line-height:1} p{color:#b8b5d0} .grid{display:grid;grid-template-columns:1fr 2fr;gap:20px} .panel{background:#141830;border:1px solid #48466a;border-radius:20px;padding:20px}
+    input,textarea,button{font:inherit;color:inherit;background:#25294d;border:1px solid #666196;border-radius:10px;padding:10px} input,textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 14px}
+    #sky{min-height:200px;background:#0b1029;border-radius:16px;padding:12px} .star{margin:8px;border-radius:50px;box-shadow:0 0 16px #998cff66} @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main>
+  <header><small>YOUR CREATIVE UNIVERSE</small><h1>Idea Constellation</h1><p>Give every thought a star. Ideas stay in this browser.</p></header>
+  <div class="grid"><section class="panel"><h2>Capture a spark</h2>
+    <form id="form"><label for="title">Idea / विचार</label><input id="title" required maxlength="80"><label for="note">Notes</label><textarea id="note" rows="4" maxlength="500"></textarea><button>Add a star ✦</button></form>
+    <p>Export a backup before clearing browser data.</p></section>
+    <section class="panel"><h2>Your sky</h2><p id="count"></p><label for="search">Search ideas</label><input id="search" type="search"><div id="sky"></div>
+    <p id="detail" aria-live="polite" style="white-space:pre-wrap">Choose a star to see its notes.</p><button id="remove" disabled>Delete selected</button><button id="export">Export JSON</button>
+    <label for="import">Restore JSON backup</label><input id="import" type="file" accept=".json,application/json">
+    </section></div></main>
+<script>
+  const $ = id => document.getElementById(id), key = 'idea-constellation-v1';
+  const valid = x => x && typeof x.t === 'string' && typeof x.n === 'string';
+  let ideas = [], selected = null;
+  try { ideas = JSON.parse(localStorage.getItem(key) || '[]').filter(valid); } catch {}
+  function save() { try { localStorage.setItem(key, JSON.stringify(ideas)); } catch { alert('Could not save locally'); } draw(); }
+  function draw() {
+    const q = $('search').value.trim().toLowerCase(), sky = $('sky');
+    sky.replaceChildren();
+    $('count').textContent = ideas.length + (ideas.length === 1 ? ' idea' : ' ideas');
+    let shown = 0;
+    ideas.forEach((x, i) => {
+      if (!(x.t + ' ' + x.n).toLowerCase().includes(q)) return;
+      shown++;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'star'; b.textContent = '✦ ' + x.t;
+      b.setAttribute('aria-pressed', String(i === selected));
+      b.onclick = () => { selected = i; draw(); };
+      sky.append(b);
+    });
+    if (!shown) sky.textContent = q ? 'No matching ideas.' : 'Your sky is empty. Add your first idea.';
+    const item = ideas[selected];
+    $('detail').textContent = item ? item.t + '\n\n' + (item.n || 'No notes yet.') : 'Choose a star to see its notes.';
+    $('remove').disabled = !item;
+  }
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    const t = $('title').value.trim(), n = $('note').value.trim();
+    if (!t) return;
+    ideas.push({ t, n }); selected = ideas.length - 1;
+    e.target.reset(); $('search').value = ''; save();
+  };
+  $('search').oninput = draw;
+  $('remove').onclick = () => {
+    if (selected !== null && confirm('Delete this idea?')) {
+      ideas.splice(selected, 1); selected = null; save();
+    }
+  };
+  $('export').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(ideas)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'ideas.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $('import').onchange = async e => {
+    try {
+      const data = JSON.parse(await e.target.files[0].text());
+      if (!Array.isArray(data) || !data.every(valid)) throw 0;
+      if (confirm('Replace current ideas?')) {
+        ideas = data; selected = null; $('search').value = ''; save();
+      }
+    } catch { alert('Invalid backup'); }
+    e.target.value = '';
+  };
+  draw();
+</script>
+</body>
+</html>
